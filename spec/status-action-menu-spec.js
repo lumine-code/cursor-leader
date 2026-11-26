@@ -43,6 +43,9 @@ describe("cursor-leader status actions", () => {
     expect(tooltip.options.keyBindingCommand).toBe("cursor-leader:power-global");
     expect(tooltip.options.keyBindingExtra).toBeUndefined();
     expect(tooltip.getTitle()).toContain("Click to toggle.");
+    const press = new MouseEvent("mousedown", { button: 0, cancelable: true, shiftKey: true });
+    element.dispatchEvent(press);
+    expect(press.defaultPrevented).toBe(true);
     element.dispatchEvent(new MouseEvent("click", { button: 2 }));
     expect(main.global).toBe(false);
     expect(dispatch).not.toHaveBeenCalled();

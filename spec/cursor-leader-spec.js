@@ -299,7 +299,8 @@ describe("cursor-leader", () => {
     });
 
     it("adds a tile to the status bar", () => {
-      expect(tile).not.toBeNull();
+      expect(tile?.matches("button.icon-button")).toBe(true);
+      expect(tile.getAttribute("aria-label")).toBe("Cursor Leader in All Editors");
       expect(tile.querySelector(".icon-zap")).not.toBeNull();
     });
 
@@ -307,10 +308,12 @@ describe("cursor-leader", () => {
       tile.click();
       expect(editorElement.classList.contains("cursor-leader")).toBe(true);
       expect(tile.querySelector(".icon").classList.contains("power")).toBe(true);
+      expect(tile.getAttribute("aria-pressed")).toBe("true");
 
       tile.click();
       expect(editorElement.classList.contains("cursor-leader")).toBe(false);
       expect(tile.querySelector(".icon").classList.contains("power")).toBe(false);
+      expect(tile.getAttribute("aria-pressed")).toBe("false");
     });
   });
 });
