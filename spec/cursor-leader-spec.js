@@ -299,7 +299,7 @@ describe("cursor-leader", () => {
     });
 
     it("adds a tile to the status bar", () => {
-      expect(tile?.matches("button.icon-button")).toBe(true);
+      expect(tile?.matches("button.cursor-leader-status")).toBe(true);
       expect(tile.getAttribute("aria-label")).toBe("Cursor Leader in All Editors");
       expect(tile.querySelector(".icon-zap")).not.toBeNull();
     });

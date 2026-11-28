@@ -1,4 +1,8 @@
 .status-bar .cursor-leader-status {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
   cursor: default;
 
   & .icon::before {
