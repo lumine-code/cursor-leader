@@ -133,6 +133,36 @@ describe("cursor-leader", () => {
   });
 
   describe("power mode", () => {
+    it("replaces even isolated cursors and keeps the new active end in power mode", () => {
+      placeCursors([0, 1, 2]);
+      dispatch("cursor-leader:power-editor");
+      const drag = editor.beginColumnSelection([3, 1]);
+      drag.update([2, 1]);
+      expect(editor.getSelectionPreviewRows().cursorCount).toBe(2);
+      drag.commit();
+      expect(editor.getCursorCount()).toBe(2);
+      expect(editor.getCursorBufferPositions()).toEqual([
+        [3, 1],
+        [2, 1],
+      ]);
+      expect(editor.getCursorScreenPositions()).toEqual([
+        [3, 1],
+        [2, 1],
+      ]);
+      expect(editor.getSelections().length).toBe(1);
+      const observed = [];
+      editor.observeCursors((cursor) => observed.push(cursor)).dispose();
+      expect(observed.length).toBe(2);
+      dispatch("cursor-leader:previous");
+      const reuse = editor.beginColumnSelection([0, 1]);
+      reuse.update([1, 1]);
+      reuse.commit();
+      expect(editor.getDisplayCursorBufferPosition()).toEqual([1, 1]);
+      editor.insertText("X");
+      expect(editor.lineTextForBufferRow(0)).toBe("aaa");
+      expect(editor.lineTextForBufferRow(1)).toBe("bXbb");
+    });
+
     it("toggles power mode for a single editor", () => {
       placeCursors([0, 1]);
       dispatch("cursor-leader:power-editor");
