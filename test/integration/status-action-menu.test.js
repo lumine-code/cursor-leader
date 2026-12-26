@@ -1,11 +1,8 @@
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
+const { formatKeystroke } = require("lumine");
+
 describe("cursor-leader status actions", () => {
-  const { createRequire } = require("node:module");
-  const coreRequire = createRequire(
-    require("node:path").join(lumine.application.getResourcePath(), "package.json"),
-  );
-  const { humanizeKeystroke } = coreRequire("@lumine-code/underscore-plus");
   const primary = process.platform === "darwin" ? "cmd" : "ctrl";
   const globalStroke = "alt-shift-insert";
   const editorStroke = `${primary}-k c e`;
@@ -90,12 +87,12 @@ describe("cursor-leader status actions", () => {
   it("shows the editor shortcut without changing the global shortcut", async () => {
     assert.deepEqual(
       menu().map((item) => item.keyBindingLabel),
-      [humanizeKeystroke(globalStroke), humanizeKeystroke(editorStroke)],
+      [formatKeystroke(globalStroke), formatKeystroke(editorStroke)],
     );
     await lumine.workspace.getActivePane().destroyItem(editor, true);
     assert.deepEqual(
       menu().map((item) => item.keyBindingLabel),
-      [humanizeKeystroke(globalStroke), undefined],
+      [formatKeystroke(globalStroke), undefined],
     );
   });
 
@@ -107,7 +104,7 @@ describe("cursor-leader status actions", () => {
       assert.equal(lumine.workspace.getActiveTextEditor(), editor);
       assert.deepEqual(
         menu().map((item) => item.keyBindingLabel),
-        [humanizeKeystroke(globalStroke), undefined],
+        [formatKeystroke(globalStroke), undefined],
       );
     } finally {
       button.remove();
@@ -149,7 +146,7 @@ describe("cursor-leader status actions", () => {
       assert.equal(fragment.cursorPower, true);
       assert.equal(editor.cursorPower, false);
       assert.equal(menu()[1].checked, true);
-      assert.equal(menu()[1].keyBindingLabel, humanizeKeystroke(editorStroke));
+      assert.equal(menu()[1].keyBindingLabel, formatKeystroke(editorStroke));
       item.getActiveEmbeddedTextEditor = () => undefined;
       window.getElement().focus();
       assert.equal(menu()[1].enabled, false);
