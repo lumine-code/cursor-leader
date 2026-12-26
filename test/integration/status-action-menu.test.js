@@ -1,3 +1,5 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 describe("cursor-leader status actions", () => {
   const { createRequire } = require("node:module");
   const coreRequire = createRequire(
@@ -11,7 +13,7 @@ describe("cursor-leader status actions", () => {
   const menu = () => lumine.contextMenu.templateForElement(resources.widget);
   beforeEach(async () => {
     window = lumine.workspace.getMainWindow();
-    jasmine.attachToDOM(window.getElement());
+    globalThis.attachToDOM(window.getElement());
     main = (await lumine.packages.activatePackage("cursor-leader")).mainModule;
     // Focus resolution must also work for a user-bound local command; the
     // shipped keymap deliberately leaves power-editor unbound.
@@ -32,41 +34,48 @@ describe("cursor-leader status actions", () => {
     main.destroyStatusBarConnection(resources);
     await lumine.packages.deactivatePackage("cursor-leader");
   });
-  it("shares the global and local commands with mouse shortcuts", () => {
+  it("shares the global and local commands with mouse shortcuts", (t) => {
     const element = resources.widget;
-    expect(menu().map((item) => item.command)).toEqual([
-      "cursor-leader:power-global",
-      "cursor-leader:power-editor",
-    ]);
-    const dispatch = spyOn(lumine.commands, "dispatch").and.callThrough();
+    assert.deepEqual(
+      menu().map((item) => item.command),
+      ["cursor-leader:power-global", "cursor-leader:power-editor"],
+    );
+    const dispatch = t.mock.method(lumine.commands, "dispatch");
     const [tooltip] = lumine.tooltips.findTooltips(element);
-    expect(tooltip.options.keyBindingCommand).toBe("cursor-leader:power-global");
-    expect(tooltip.options.keyBindingExtra).toBeUndefined();
-    expect(tooltip.getTitle()).toContain("Click to toggle.");
+    assert.equal(tooltip.options.keyBindingCommand, "cursor-leader:power-global");
+    assert.equal(tooltip.options.keyBindingExtra, undefined);
+    assert.ok(tooltip.getTitle().includes("Click to toggle."));
     const press = new MouseEvent("mousedown", { button: 0, cancelable: true, shiftKey: true });
     element.dispatchEvent(press);
-    expect(press.defaultPrevented).toBe(true);
+    assert.equal(press.defaultPrevented, true);
     element.dispatchEvent(new MouseEvent("click", { button: 2 }));
-    expect(main.global).toBe(false);
-    expect(dispatch).not.toHaveBeenCalled();
+    assert.equal(main.global, false);
+    assert.equal(dispatch.mock.callCount(), 0);
     element.click();
-    expect(menu().map((item) => item.checked)).toEqual([true, true]);
+    assert.deepEqual(
+      menu().map((item) => item.checked),
+      [true, true],
+    );
     element.dispatchEvent(new MouseEvent("click", { button: 0, shiftKey: true }));
-    expect(dispatch.calls.allArgs().map(([, command]) => command)).toEqual(
+    assert.deepEqual(
+      dispatch.mock.calls.map((call) => call.arguments).map(([, command]) => command),
       menu().map((item) => item.command),
     );
-    expect(menu().map((item) => item.checked)).toEqual([true, false]);
+    assert.deepEqual(
+      menu().map((item) => item.checked),
+      [true, false],
+    );
     lumine.commands.dispatch(element, "cursor-leader:power-editor");
-    expect(editor.cursorPower).toBe(true);
+    assert.equal(editor.cursorPower, true);
   });
   it("toggles a detached editor once without affecting the active editor", () => {
     const detached = lumine.workspace.buildTextEditor();
     const registration = lumine.textEditors.add(detached, { role: "fragment" });
-    jasmine.attachToDOM(detached.getElement());
+    globalThis.attachToDOM(detached.getElement());
     try {
       lumine.commands.dispatch(detached.getElement(), "cursor-leader:power-editor");
-      expect(detached.cursorPower).toBe(true);
-      expect(editor.cursorPower).toBe(false);
+      assert.equal(detached.cursorPower, true);
+      assert.equal(editor.cursorPower, false);
     } finally {
       registration.dispose();
       detached.destroy();
@@ -75,19 +84,19 @@ describe("cursor-leader status actions", () => {
   it("retires its menu with its tile", () => {
     const element = resources.widget;
     main.destroyStatusBarConnection(resources);
-    expect(lumine.contextMenu.templateForElement(element)).toEqual([]);
+    assert.deepEqual(lumine.contextMenu.templateForElement(element), []);
   });
 
   it("shows the editor shortcut without changing the global shortcut", async () => {
-    expect(menu().map((item) => item.keyBindingLabel)).toEqual([
-      humanizeKeystroke(globalStroke),
-      humanizeKeystroke(editorStroke),
-    ]);
+    assert.deepEqual(
+      menu().map((item) => item.keyBindingLabel),
+      [humanizeKeystroke(globalStroke), humanizeKeystroke(editorStroke)],
+    );
     await lumine.workspace.getActivePane().destroyItem(editor, true);
-    expect(menu().map((item) => item.keyBindingLabel)).toEqual([
-      humanizeKeystroke(globalStroke),
-      undefined,
-    ]);
+    assert.deepEqual(
+      menu().map((item) => item.keyBindingLabel),
+      [humanizeKeystroke(globalStroke), undefined],
+    );
   });
 
   it("does not borrow the active editor's shortcut while another surface has focus", () => {
@@ -95,11 +104,11 @@ describe("cursor-leader status actions", () => {
     window.getElement().appendChild(button);
     try {
       button.focus();
-      expect(lumine.workspace.getActiveTextEditor()).toBe(editor);
-      expect(menu().map((item) => item.keyBindingLabel)).toEqual([
-        humanizeKeystroke(globalStroke),
-        undefined,
-      ]);
+      assert.equal(lumine.workspace.getActiveTextEditor(), editor);
+      assert.deepEqual(
+        menu().map((item) => item.keyBindingLabel),
+        [humanizeKeystroke(globalStroke), undefined],
+      );
     } finally {
       button.remove();
     }
@@ -112,11 +121,11 @@ describe("cursor-leader status actions", () => {
     try {
       lumine.commands.dispatch(mini.getElement(), "cursor-leader:power-editor");
       mini.getElement().focus();
-      expect(mini.cursorPower).toBe(true);
-      expect(editor.cursorPower).toBe(false);
+      assert.equal(mini.cursorPower, true);
+      assert.equal(editor.cursorPower, false);
       const item = menu()[1];
-      expect(item.enabled).toBe(true);
-      expect(item.checked).toBe(true);
+      assert.equal(item.enabled, true);
+      assert.equal(item.checked, true);
     } finally {
       registration.dispose();
       mini.destroy();
@@ -137,16 +146,16 @@ describe("cursor-leader status actions", () => {
       pane.activateItem(item);
       fragment.getElement().focus();
       lumine.commands.dispatch(resources.widget, "cursor-leader:power-editor");
-      expect(fragment.cursorPower).toBe(true);
-      expect(editor.cursorPower).toBe(false);
-      expect(menu()[1].checked).toBe(true);
-      expect(menu()[1].keyBindingLabel).toBe(humanizeKeystroke(editorStroke));
+      assert.equal(fragment.cursorPower, true);
+      assert.equal(editor.cursorPower, false);
+      assert.equal(menu()[1].checked, true);
+      assert.equal(menu()[1].keyBindingLabel, humanizeKeystroke(editorStroke));
       item.getActiveEmbeddedTextEditor = () => undefined;
       window.getElement().focus();
-      expect(menu()[1].enabled).toBe(false);
-      expect(menu()[1].keyBindingLabel).toBeUndefined();
+      assert.equal(menu()[1].enabled, false);
+      assert.equal(menu()[1].keyBindingLabel, undefined);
       lumine.commands.dispatch(resources.widget, "cursor-leader:power-editor");
-      expect(editor.cursorPower).toBe(false);
+      assert.equal(editor.cursorPower, false);
     } finally {
       await pane.destroyItem(item, true);
       registration.dispose();

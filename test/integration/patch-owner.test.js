@@ -1,8 +1,10 @@
-const windowService = require("./helpers/window-service");
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
+const windowService = require("../helpers/window-service");
 describe("Cursor Leader editor patch ownership", () => {
   let main, editor, cleanups, bar;
   beforeEach(async () => {
-    jasmine.attachToDOM(lumine.workspace.getElement());
+    globalThis.attachToDOM(lumine.workspace.getElement());
     cleanups = [];
   });
   afterEach(async () => {
@@ -17,9 +19,9 @@ describe("Cursor Leader editor patch ownership", () => {
     cleanups.push(() => earlier.dispose());
     main = (await lumine.packages.activatePackage("cursor-leader")).mainModule;
     editor = await lumine.workspace.open();
-    expect(Object.hasOwn(editor, "getCursors")).toBe(false);
-    expect(Object.hasOwn(editor, "cursorPower")).toBe(false);
-    expect(main.editorStates.size).toBe(0);
+    assert.equal(Object.hasOwn(editor, "getCursors"), false);
+    assert.equal(Object.hasOwn(editor, "cursorPower"), false);
+    assert.equal(main.editorStates.size, 0);
   });
 
   it("does not call removed helpers from a copied cursor-change callback", async () => {
@@ -34,12 +36,12 @@ describe("Cursor Leader editor patch ownership", () => {
     } catch (value) {
       error = value;
     }
-    expect(error).toBeUndefined();
-    expect(Object.hasOwn(editor, "cursorIndex")).toBe(false);
-    expect(Object.hasOwn(editor, "cursorHighlight")).toBe(false);
+    assert.equal(error, undefined);
+    assert.equal(Object.hasOwn(editor, "cursorIndex"), false);
+    assert.equal(Object.hasOwn(editor, "cursorHighlight"), false);
   });
 
-  it("preserves a newer activation created during real status tile cleanup", async () => {
+  it("preserves a newer activation created during real status tile cleanup", async (t) => {
     editor = await lumine.workspace.open();
     main = (await lumine.packages.activatePackage("cursor-leader")).mainModule;
     await lumine.packages.activatePackage("status-bar");
@@ -52,7 +54,7 @@ describe("Cursor Leader editor patch ownership", () => {
       .getRightTiles()
       .find((value) => value.getItem().matches?.(".cursor-leader-status"));
     const destroy = tile.destroy.bind(tile);
-    spyOn(tile, "destroy").and.callFake(() => {
+    t.mock.method(tile, "destroy", () => {
       main.activate();
       main.powerGlobal();
       const currentLease = main.consumeStatusBar(windowService(bar));
@@ -60,9 +62,9 @@ describe("Cursor Leader editor patch ownership", () => {
       destroy();
     });
     main.deactivate();
-    expect(main.editorStates.has(editor)).toBe(true);
-    expect(editor.cursorPower).toBe(true);
-    expect(editor.getCursors()).toEqual([editor.cursors.at(-1)]);
+    assert.equal(main.editorStates.has(editor), true);
+    assert.equal(editor.cursorPower, true);
+    assert.deepEqual(editor.getCursors(), [editor.cursors.at(-1)]);
   });
 
   it("keeps another owner's wrapper and lets its retired delegate use the original method", async () => {
@@ -74,8 +76,8 @@ describe("Cursor Leader editor patch ownership", () => {
     };
     editor.getLastCursor = wrapper;
     await lumine.packages.deactivatePackage("cursor-leader");
-    expect(editor.getLastCursor).toBe(wrapper);
-    expect(wrapper.call(editor)).toBe(editor.cursors.at(-1));
+    assert.equal(editor.getLastCursor, wrapper);
+    assert.equal(wrapper.call(editor), editor.cursors.at(-1));
     delete editor.getLastCursor;
   });
 
@@ -90,10 +92,10 @@ describe("Cursor Leader editor patch ownership", () => {
       element: document.createElement("div"),
     };
     lumine.workspace.getActivePane().activateItem(item);
-    expect(lumine.workspace.getActiveTextEditor()).toBeUndefined();
+    assert.equal(lumine.workspace.getActiveTextEditor(), undefined);
     const before = editor.cursorIndex;
     lumine.commands.dispatch(lumine.workspace.getElement(), "cursor-leader:previous");
-    expect(editor.cursorIndex).toBe(before);
+    assert.equal(editor.cursorIndex, before);
     lumine.workspace.getActivePane().destroyItem(item);
   });
 });

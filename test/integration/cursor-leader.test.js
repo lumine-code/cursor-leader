@@ -1,3 +1,5 @@
+const { describe, beforeEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 describe("cursor-leader", () => {
   const patchedProperties = [
     "cursorIndex",
@@ -15,7 +17,7 @@ describe("cursor-leader", () => {
 
   beforeEach(async () => {
     workspaceElement = lumine.views.getView(lumine.workspace);
-    jasmine.attachToDOM(workspaceElement);
+    globalThis.attachToDOM(workspaceElement);
     const pack = await lumine.packages.activatePackage("cursor-leader");
     mainModule = pack.mainModule;
     editor = await lumine.workspace.open();
@@ -51,18 +53,18 @@ describe("cursor-leader", () => {
 
   function expectOwnDescriptors(targetEditor, descriptors) {
     for (const [property, descriptor] of descriptors) {
-      expect(Object.getOwnPropertyDescriptor(targetEditor, property)).toEqual(descriptor);
+      assert.deepEqual(Object.getOwnPropertyDescriptor(targetEditor, property), descriptor);
     }
   }
 
   it("patches observed editors with leader helpers", () => {
-    expect(typeof editor.getSuperCursor).toBe("function");
-    expect(typeof editor.getSuperSelection).toBe("function");
-    expect(editor.cursorIndex).toBe(0);
-    expect(editor.cursorPower).toBe(false);
+    assert.equal(typeof editor.getSuperCursor, "function");
+    assert.equal(typeof editor.getSuperSelection, "function");
+    assert.equal(editor.cursorIndex, 0);
+    assert.equal(editor.cursorPower, false);
   });
 
-  it("unpatches after the last registration and watches a re-added editor only once", () => {
+  it("unpatches after the last registration and watches a re-added editor only once", (t) => {
     const detached = lumine.workspace.buildTextEditor();
     const originalDescriptors = ownDescriptorsFor(detached);
     let firstRegistration;
@@ -74,30 +76,30 @@ describe("cursor-leader", () => {
       const patchedGetCursors = detached.getCursors;
       secondRegistration = lumine.textEditors.add(detached, { role: "fragment" });
 
-      expect(detached.getCursors).toBe(patchedGetCursors);
+      assert.equal(detached.getCursors, patchedGetCursors);
       firstRegistration.dispose();
-      expect(detached.getCursors).toBe(patchedGetCursors);
+      assert.equal(detached.getCursors, patchedGetCursors);
 
       secondRegistration.dispose();
       expectOwnDescriptors(detached, originalDescriptors);
 
       reRegistration = lumine.textEditors.add(detached, { role: "fragment" });
       const highlightDescriptor = Object.getOwnPropertyDescriptor(detached, "cursorHighlight");
-      const highlight = spyOn(detached, "cursorHighlight").and.callThrough();
+      const highlight = t.mock.method(detached, "cursorHighlight");
       detached.setText("one\ntwo");
       detached.setCursorBufferPosition([0, 0]);
       detached.addCursorAtBufferPosition([1, 0]);
 
-      expect(highlight).toHaveBeenCalledTimes(1);
-      expect(highlightsFor(detached)).toHaveLength(1);
+      assert.equal(highlight.mock.callCount(), 1);
+      assert.equal(highlightsFor(detached).length, 1);
 
       // Restore the package-owned method before checking its restoration;
       // teardown must preserve a different function installed by another owner.
       Object.defineProperty(detached, "cursorHighlight", highlightDescriptor);
       reRegistration.dispose();
       expectOwnDescriptors(detached, originalDescriptors);
-      expect(highlightsFor(detached)).toHaveLength(0);
-      expect(() => detached.addCursorAtBufferPosition([0, 1])).not.toThrow();
+      assert.equal(highlightsFor(detached).length, 0);
+      assert.doesNotThrow(() => detached.addCursorAtBufferPosition([0, 1]));
     } finally {
       firstRegistration?.dispose();
       secondRegistration?.dispose();
@@ -115,20 +117,20 @@ describe("cursor-leader", () => {
 
     placeCursors([0, 1]);
     dispatch("cursor-leader:power-editor");
-    expect(editorElement.classList.contains("cursor-leader")).toBe(true);
-    expect(highlightsFor(editor)).toHaveLength(1);
-    expect(highlightsFor(detached)).toHaveLength(1);
+    assert.equal(editorElement.classList.contains("cursor-leader"), true);
+    assert.equal(highlightsFor(editor).length, 1);
+    assert.equal(highlightsFor(detached).length, 1);
 
     await lumine.packages.deactivatePackage("cursor-leader");
 
     expectOwnDescriptors(detached, detachedDescriptors);
     for (const property of patchedProperties) {
-      expect(Object.prototype.hasOwnProperty.call(editor, property)).toBe(false);
+      assert.equal(Object.prototype.hasOwnProperty.call(editor, property), false);
     }
-    expect(editorElement.classList.contains("cursor-leader")).toBe(false);
-    expect(highlightsFor(editor)).toHaveLength(0);
-    expect(highlightsFor(detached)).toHaveLength(0);
-    expect(() => detached.addCursorAtBufferPosition([0, 1])).not.toThrow();
+    assert.equal(editorElement.classList.contains("cursor-leader"), false);
+    assert.equal(highlightsFor(editor).length, 0);
+    assert.equal(highlightsFor(detached).length, 0);
+    assert.doesNotThrow(() => detached.addCursorAtBufferPosition([0, 1]));
     detached.destroy();
   });
 
@@ -138,40 +140,46 @@ describe("cursor-leader", () => {
       dispatch("cursor-leader:power-editor");
       const drag = editor.beginColumnSelection([3, 1]);
       drag.update([2, 1]);
-      expect(editor.getSelectionPreviewRows().cursorCount).toBe(2);
+      assert.equal(editor.getSelectionPreviewRows().cursorCount, 2);
       drag.commit();
-      expect(editor.getCursorCount()).toBe(2);
-      expect(editor.getCursorBufferPositions()).toEqual([
-        [3, 1],
-        [2, 1],
-      ]);
-      expect(editor.getCursorScreenPositions()).toEqual([
-        [3, 1],
-        [2, 1],
-      ]);
-      expect(editor.getSelections().length).toBe(1);
+      assert.equal(editor.getCursorCount(), 2);
+      assert.deepEqual(
+        editor.getCursorBufferPositions().map((point) => point.toArray()),
+        [
+          [3, 1],
+          [2, 1],
+        ],
+      );
+      assert.deepEqual(
+        editor.getCursorScreenPositions().map((point) => point.toArray()),
+        [
+          [3, 1],
+          [2, 1],
+        ],
+      );
+      assert.equal(editor.getSelections().length, 1);
       const observed = [];
       editor.observeCursors((cursor) => observed.push(cursor)).dispose();
-      expect(observed.length).toBe(2);
+      assert.equal(observed.length, 2);
       dispatch("cursor-leader:previous");
       const reuse = editor.beginColumnSelection([0, 1]);
       reuse.update([1, 1]);
       reuse.commit();
-      expect(editor.getDisplayCursorBufferPosition()).toEqual([1, 1]);
+      assert.deepEqual(editor.getDisplayCursorBufferPosition().toArray(), [1, 1]);
       editor.insertText("X");
-      expect(editor.lineTextForBufferRow(0)).toBe("aaa");
-      expect(editor.lineTextForBufferRow(1)).toBe("bXbb");
+      assert.equal(editor.lineTextForBufferRow(0), "aaa");
+      assert.equal(editor.lineTextForBufferRow(1), "bXbb");
     });
 
     it("toggles power mode for a single editor", () => {
       placeCursors([0, 1]);
       dispatch("cursor-leader:power-editor");
-      expect(editorElement.classList.contains("cursor-leader")).toBe(true);
-      expect(editor.getCursors().length).toBe(1);
+      assert.equal(editorElement.classList.contains("cursor-leader"), true);
+      assert.equal(editor.getCursors().length, 1);
 
       dispatch("cursor-leader:power-editor");
-      expect(editorElement.classList.contains("cursor-leader")).toBe(false);
-      expect(editor.getCursors().length).toBe(2);
+      assert.equal(editorElement.classList.contains("cursor-leader"), false);
+      assert.equal(editor.getCursors().length, 2);
     });
 
     it("toggles power mode globally for all editors", async () => {
@@ -179,12 +187,12 @@ describe("cursor-leader", () => {
       const otherElement = lumine.views.getView(other);
 
       lumine.commands.dispatch(workspaceElement, "cursor-leader:power-global");
-      expect(editorElement.classList.contains("cursor-leader")).toBe(true);
-      expect(otherElement.classList.contains("cursor-leader")).toBe(true);
+      assert.equal(editorElement.classList.contains("cursor-leader"), true);
+      assert.equal(otherElement.classList.contains("cursor-leader"), true);
 
       lumine.commands.dispatch(workspaceElement, "cursor-leader:power-global");
-      expect(editorElement.classList.contains("cursor-leader")).toBe(false);
-      expect(otherElement.classList.contains("cursor-leader")).toBe(false);
+      assert.equal(editorElement.classList.contains("cursor-leader"), false);
+      assert.equal(otherElement.classList.contains("cursor-leader"), false);
     });
   });
 
@@ -199,42 +207,42 @@ describe("cursor-leader", () => {
           }),
         );
       placeCursors([0, 1, 2]);
-      expect(editor.getSuperCursor().getBufferPosition().row).toBe(2);
+      assert.equal(editor.getSuperCursor().getBufferPosition().row, 2);
 
       press("pageup");
-      expect(editor.getSuperCursor().getBufferPosition().row).toBe(1);
+      assert.equal(editor.getSuperCursor().getBufferPosition().row, 1);
 
       press("pageup");
-      expect(editor.getSuperCursor().getBufferPosition().row).toBe(0);
+      assert.equal(editor.getSuperCursor().getBufferPosition().row, 0);
 
       press("pagedown");
-      expect(editor.getSuperCursor().getBufferPosition().row).toBe(1);
+      assert.equal(editor.getSuperCursor().getBufferPosition().row, 1);
 
       dispatch("cursor-leader:reset");
-      expect(editor.getSuperCursor().getBufferPosition().row).toBe(2);
+      assert.equal(editor.getSuperCursor().getBufferPosition().row, 2);
     });
 
     it("moves only the active cursor", () => {
       placeCursors([0, 1]);
       dispatch("cursor-leader:move-right");
       const positions = editor.getCursorBufferPositions();
-      expect(positions[0].isEqual([0, 0])).toBe(true);
-      expect(positions[1].isEqual([1, 1])).toBe(true);
+      assert.equal(positions[0].isEqual([0, 0]), true);
+      assert.equal(positions[1].isEqual([1, 1]), true);
     });
 
     it("selects only with the active selection", () => {
       placeCursors([0, 1]);
       dispatch("cursor-leader:select-to-end-of-line");
       const texts = editor.selections.map((selection) => selection.getText());
-      expect(texts).toEqual(["", "bbb"]);
+      assert.deepEqual(texts, ["", "bbb"]);
     });
 
     it("removes the active cursor", () => {
       placeCursors([0, 1]);
       dispatch("cursor-leader:remove");
       const positions = editor.getCursorBufferPositions();
-      expect(positions.length).toBe(1);
-      expect(positions[0].isEqual([0, 0])).toBe(true);
+      assert.equal(positions.length, 1);
+      assert.equal(positions[0].isEqual([0, 0]), true);
     });
   });
 
@@ -244,21 +252,21 @@ describe("cursor-leader", () => {
       dispatch("cursor-leader:previous");
       dispatch("editor:consolidate-selections");
       const positions = editor.getCursorBufferPositions();
-      expect(positions.length).toBe(1);
-      expect(positions[0].isEqual([2, 0])).toBe(true);
+      assert.equal(positions.length, 1);
+      assert.equal(positions[0].isEqual([2, 0]), true);
     });
 
     it("leaves power mode so the editor sees every cursor again", () => {
       placeCursors([0, 1, 2]);
       dispatch("cursor-leader:power-editor");
-      expect(editor.cursorPower).toBe(true);
+      assert.equal(editor.cursorPower, true);
 
       dispatch("editor:consolidate-selections");
-      expect(editor.cursorPower).toBe(false);
-      expect(editorElement.classList.contains("cursor-leader")).toBe(false);
+      assert.equal(editor.cursorPower, false);
+      assert.equal(editorElement.classList.contains("cursor-leader"), false);
       const positions = editor.getCursorBufferPositions();
-      expect(positions.length).toBe(1);
-      expect(positions[0].isEqual([2, 0])).toBe(true);
+      assert.equal(positions.length, 1);
+      assert.equal(positions[0].isEqual([2, 0]), true);
     });
 
     it("acts on a select-list mini editor when no document editor is active", async () => {
@@ -279,20 +287,26 @@ describe("cursor-leader", () => {
         miniEditor.addCursorAtBufferPosition([0, 2]);
         lumine.workspace.getActivePane().activateItem(nonEditorItem);
 
-        expect(lumine.workspace.getActiveTextEditor()).toBeUndefined();
-        expect(lumine.workspace.getTextEditorForElement(miniElement)).toBe(miniEditor);
+        assert.equal(lumine.workspace.getActiveTextEditor(), undefined);
+        assert.equal(lumine.workspace.getTextEditorForElement(miniElement), miniEditor);
 
         lumine.commands.dispatch(miniElement, "cursor-leader:move-right");
-        expect(miniEditor.getCursorBufferPositions()).toEqual([
-          [0, 0],
-          [0, 3],
-        ]);
+        assert.deepEqual(
+          miniEditor.getCursorBufferPositions().map((point) => point.toArray()),
+          [
+            [0, 0],
+            [0, 3],
+          ],
+        );
 
         miniElement.dispatchEvent(
           new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
         );
-        expect(miniEditor.getCursorBufferPositions()).toEqual([[0, 3]]);
-        expect(host.isVisible()).toBe(true);
+        assert.deepEqual(
+          miniEditor.getCursorBufferPositions().map((point) => point.toArray()),
+          [[0, 3]],
+        );
+        assert.equal(host.isVisible(), true);
       } finally {
         await host.destroy();
         lumine.workspace.getActivePane().activateItem(editor);
@@ -303,20 +317,21 @@ describe("cursor-leader", () => {
   describe("cursor decoration", () => {
     it("decorates the active cursor when multiple cursors exist", () => {
       placeCursors([0, 1]);
-      expect(highlightsFor(editor).length).toBe(1);
+      assert.equal(highlightsFor(editor).length, 1);
     });
 
-    it("removes the decoration after the configured time", () => {
+    it("removes the decoration after the configured time", (t) => {
+      t.mock.timers.enable({ apis: ["setTimeout"] });
       placeCursors([0, 1]);
-      expect(highlightsFor(editor).length).toBe(1);
-      advanceClock(2001);
-      expect(highlightsFor(editor).length).toBe(0);
+      assert.equal(highlightsFor(editor).length, 1);
+      t.mock.timers.tick(2001);
+      assert.equal(highlightsFor(editor).length, 0);
     });
 
     it("does not decorate when the setting is disabled", () => {
       lumine.config.set("cursor-leader.cursorDecoration", false);
       placeCursors([0, 1]);
-      expect(highlightsFor(editor).length).toBe(0);
+      assert.equal(highlightsFor(editor).length, 0);
     });
   });
 
@@ -329,21 +344,21 @@ describe("cursor-leader", () => {
     });
 
     it("adds a tile to the status bar", () => {
-      expect(tile?.matches("button.cursor-leader-status")).toBe(true);
-      expect(tile.getAttribute("aria-label")).toBe("Cursor Leader in All Editors");
-      expect(tile.querySelector(".icon-zap")).not.toBeNull();
+      assert.equal(tile?.matches("button.cursor-leader-status"), true);
+      assert.equal(tile.getAttribute("aria-label"), "Cursor Leader in All Editors");
+      assert.notEqual(tile.querySelector(".icon-zap"), null);
     });
 
     it("toggles global power mode when the tile is clicked", () => {
       tile.click();
-      expect(editorElement.classList.contains("cursor-leader")).toBe(true);
-      expect(tile.querySelector(".icon").classList.contains("power")).toBe(true);
-      expect(tile.getAttribute("aria-pressed")).toBe("true");
+      assert.equal(editorElement.classList.contains("cursor-leader"), true);
+      assert.equal(tile.querySelector(".icon").classList.contains("power"), true);
+      assert.equal(tile.getAttribute("aria-pressed"), "true");
 
       tile.click();
-      expect(editorElement.classList.contains("cursor-leader")).toBe(false);
-      expect(tile.querySelector(".icon").classList.contains("power")).toBe(false);
-      expect(tile.getAttribute("aria-pressed")).toBe("false");
+      assert.equal(editorElement.classList.contains("cursor-leader"), false);
+      assert.equal(tile.querySelector(".icon").classList.contains("power"), false);
+      assert.equal(tile.getAttribute("aria-pressed"), "false");
     });
   });
 });
